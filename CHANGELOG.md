@@ -545,9 +545,9 @@ The single-file daily log: Day, Week and Month views, Wishlist and Recurring lis
 copy to clipboard, CSV and JSON import/export, Undo, keyboard shortcuts and the
 black-and-silver ledger design.
 
-[2.4.0]: https://github.com/Stefs-Time/Track/releases/tag/v2.4.0
-[2.3.1]: https://github.com/Stefs-Time/Track/releases/tag/v2.3.1
-[2.3.0]: https://github.com/Stefs-Time/Track/releases/tag/v2.3.0
-[2.2.0]: https://github.com/Stefs-Time/Track/releases/tag/v2.2.0
-[2.1.0]: https://github.com/Stefs-Time/Track/releases/tag/v2.1.0
-[2.0.0]: https://github.com/Stefs-Time/Track/releases/tag/v2.0.0
+[2.4.0]: https://github.com/Stefs-Time/docket/releases/tag/v2.4.0
+[2.3.1]: https://github.com/Stefs-Time/docket/releases/tag/v2.3.1
+[2.3.0]: https://github.com/Stefs-Time/docket/releases/tag/v2.3.0
+[2.2.0]: https://github.com/Stefs-Time/docket/releases/tag/v2.2.0
+[2.1.0]: https://github.com/Stefs-Time/docket/releases/tag/v2.1.0
+[2.0.0]: https://github.com/Stefs-Time/docket/releases/tag/v2.0.0
