@@ -8,10 +8,14 @@
  * the stylesheet and script back into the page and writes:
  *
  *   dist/index.html            the page the server (and installed app) serves
- *   dist/Docket.html           the same file, named for the standalone download
+ *   dist/Docket.html           the same file for the standalone download, never
+ *                              with Google Analytics
  *   dist/manifest.webmanifest  PWA manifest
  *   dist/sw.js                 service worker, stamped with a build id so a
  *                              new release replaces the old offline cache
+ *   dist/privacy.html          the privacy page
+ *   dist/cookies.js            asks before Google Analytics; used only when
+ *                              GA_MEASUREMENT_ID is set for the build
  *   dist/icons/*               app icons
  *   dist/Docket-Overview.pdf   "Docket at a glance" — features and roadmap,
  *                              made by `npm run overview` (src/overview/)
@@ -56,7 +60,7 @@ function copyDir(from, to) {
 }
 
 /** Files worth compressing: text, served on every launch. */
-const COMPRESSIBLE = ["index.html", "Docket.html", "sw.js", "manifest.webmanifest", "icons/icon.svg"];
+const COMPRESSIBLE = ["index.html", "Docket.html", "privacy.html", "cookies.js", "sw.js", "manifest.webmanifest", "icons/icon.svg"];
 
 /**
  * Write a .br and a .gz beside each compressible file, once, at build time,
@@ -75,6 +79,25 @@ function precompress() {
   return fs.statSync(path.join(DIST, "index.html.br")).size;
 }
 
+/** Where the standalone file, which has no pages beside it, finds the privacy page. */
+const PRIVACY_URL = "https://docket.axiom-it.co.za/privacy.html";
+const QUESTION = "May we count your visit? Google Analytics uses cookies to show how many people use Docket. It never sees what you write here. No advertising, and Docket works the same if you decline.";
+
+/** The Google Analytics measurement ID, or "" when it is off. A typo fails the build. */
+function measurementId() {
+  const id = (process.env.GA_MEASUREMENT_ID || "").trim();
+  if (id && !/^G-[A-Z0-9]{4,20}$/.test(id)) throw new Error("build: GA_MEASUREMENT_ID must look like G-ABC123XYZ9");
+  return id;
+}
+
+/** Keep the parts of the privacy page that are true for this build. */
+function privacyPage(analyticsOn) {
+  const drop = analyticsOn ? "off" : "on";
+  return read("privacy.html")
+    .replace(new RegExp(`\\s*<!-- analytics:${drop} -->[\\s\\S]*?<!-- /analytics:${drop} -->`), "")
+    .replace(/\s*<!-- \/?analytics:(on|off) -->/g, "");
+}
+
 function build() {
   const started = Date.now();
   const css = read("styles.css");
@@ -88,15 +111,21 @@ function build() {
 
   fs.rmSync(DIST, { recursive: true, force: true });
   fs.mkdirSync(DIST, { recursive: true });
-  fs.writeFileSync(path.join(DIST, "index.html"), html);
-  fs.writeFileSync(path.join(DIST, "Docket.html"), html);
+  const gaId = measurementId();
+  const tag = `<script src="cookies.js" data-ga="${gaId}" data-privacy="privacy.html#cookies" data-question="${QUESTION}" defer></script>\n`;
+  const page = gaId ? replaceOnce(html, "</head>\n<body>", tag + "</head>\n<body>", "head end") : html;
+  const cookies = read("cookies.js");
+  fs.writeFileSync(path.join(DIST, "index.html"), page);
+  fs.writeFileSync(path.join(DIST, "Docket.html"), replaceOnce(html, 'href="privacy.html"', `href="${PRIVACY_URL}"`, "privacy link"));
+  fs.writeFileSync(path.join(DIST, "privacy.html"), privacyPage(Boolean(gaId)));
+  fs.writeFileSync(path.join(DIST, "cookies.js"), cookies);
 
   if (fs.existsSync(path.join(SRC, "manifest.webmanifest"))) {
     fs.copyFileSync(path.join(SRC, "manifest.webmanifest"), path.join(DIST, "manifest.webmanifest"));
   }
   copyDir(path.join(SRC, "icons"), path.join(DIST, "icons"));
   if (fs.existsSync(path.join(SRC, "sw.js"))) {
-    const buildId = pkg.version + "-" + crypto.createHash("sha256").update(html).digest("hex").slice(0, 10);
+    const buildId = pkg.version + "-" + crypto.createHash("sha256").update(page + cookies).digest("hex").slice(0, 10);
     fs.writeFileSync(path.join(DIST, "sw.js"), read("sw.js").split("__BUILD_ID__").join(buildId));
   }
 

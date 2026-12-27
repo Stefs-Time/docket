@@ -5136,6 +5136,8 @@
   }
   $("helpClose").addEventListener("click", closeHelp);
   $("helpDone").addEventListener("click", closeHelp);
+  // cookies.js then shows its question, which sits below the dialogs
+  document.querySelector("[data-cookie-open]").addEventListener("click", closeHelp);
   $("helpOverlay").addEventListener("click", function (e) {
     if (e.target === this) closeHelp();
   });

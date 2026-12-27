@@ -2,6 +2,18 @@
 
 All notable changes to Docket. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Privacy and cookies page**, linked from the **?** guide.
+- **Optional Google Analytics** for the hosted app (`GA_MEASUREMENT_ID`, off by
+  default). Visitors are asked first, nothing is loaded from Google before
+  Accept, and the single-file version never has it.
+
+### Fixed
+- Opening another page of the website can no longer replace the app's offline
+  copy.
+
 ## [4.1.0] — 2026-12-07
 
 ### Added

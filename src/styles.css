@@ -2352,6 +2352,21 @@ ul.wishlist li.due .grip { color: var(--accent-text); }
   #clearOverlay .modal-foot .dangerbtn { flex: 1; }
 }
 
+/* privacy link and cookie choices (cookies.js; hosted page only, and only when
+   Google Analytics is set up). Both answers look the same on purpose. The bar
+   stays below the dialogs. */
+.help-privacy { margin-top: 14px; font-size: 13px; }
+.help-privacy a, .cookie-bar a { color: var(--accent-text); }
+.cookie-open { margin-left: 12px; padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; text-decoration: underline; cursor: pointer; }
+.cookie-open[hidden], .cookie-bar[hidden] { display: none; }
+.cookie-bar { position: fixed; left: 16px; bottom: 16px; z-index: 19; width: min(370px, calc(100vw - 32px)); padding: 16px 18px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--solid); color: var(--ink-2); box-shadow: 0 12px 32px rgba(16, 24, 40, 0.24); }
+.cookie-bar p { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; }
+.cookie-bar__actions { display: flex; gap: 8px; }
+.cookie-bar__button { flex: 1; min-height: 44px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--accent); color: var(--accent-ink); font-weight: 600; cursor: pointer; }
+.cookie-bar__button:hover { background: var(--accent-2); border-color: var(--accent-2); }
+.cookie-bar__button:focus-visible, .cookie-open:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+@media print { .cookie-bar { display: none; } }
+
 /* overview:start ============================================================
    Docket at a glance — features and roadmap, as a few designed pages.
    On screen the pages stack in a dialog and reflow for a phone; printed (and
