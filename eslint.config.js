@@ -10,7 +10,7 @@ module.exports = [
   js.configs.recommended,
   {
     // the app: a classic browser script (no modules), one IIFE
-    files: ["src/app.js"],
+    files: ["src/app.js", "src/cookies.js"],
     // 2018 for Unicode property escapes in the #tag pattern (every supported browser has them)
     languageOptions: { ecmaVersion: 2018, sourceType: "script", globals: globals.browser },
     rules: {

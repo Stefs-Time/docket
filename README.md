@@ -142,6 +142,7 @@ Docket needs no database. All data stays in each user's browser, so the server o
 |---|---|---|
 | `PORT` | `3000` | Port to listen on. Railway sets this for you. |
 | `HOST` | `0.0.0.0` | Interface to bind. |
+| `GA_MEASUREMENT_ID` | *(empty: off)* | Google Analytics for the hosted app. Read by the build, so set it in the environment, not in `.env`. Visitors choose Accept or Decline first (`src/cookies.js`); the single-file download never has it. In Google Analytics, switch **Enhanced measurement** off for this stream, so that clicks on links inside someone's log are not recorded. |
 
 On Railway, set these in the service's **Variables** if you need to change them. Locally, put them in a `.env` file (see `.env.example`), which the server reads on start; variables already set in the environment always win. There are no secrets to configure.
 
@@ -151,6 +152,7 @@ On Railway, set these in the service's **Variables** if you need to change them.
 |---|---|
 | `/` | The app |
 | `/download` | The standalone `Docket.html`, as a download |
+| `/privacy.html` | Privacy and cookies |
 | `/healthz` | `{"status":"ok","version":"…"}` for health checks |
 
 The build precompresses the page (brotli and gzip), so it downloads at about a fifth of its size. The server sends a strict Content-Security-Policy that allows only the page's own script, by its hash. It also sends anti-framing, `nosniff` and referrer headers, and HSTS over HTTPS. The page and service worker are served `no-cache`, so a new deploy reaches users on their next launch.

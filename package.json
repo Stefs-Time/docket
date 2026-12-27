@@ -24,7 +24,7 @@
     "start": "node server.js",
     "dev": "node scripts/dev.js",
     "test": "npm run build && playwright test",
-    "check": "npm run lint && node --check src/app.js && node --check src/sw.js",
+    "check": "npm run lint && node --check src/app.js && node --check src/cookies.js && node --check src/sw.js",
     "screenshots": "node scripts/screenshots.js",
     "overview": "node scripts/build.js && node scripts/overview.js && node scripts/build.js",
     "icons": "node scripts/icons.js",

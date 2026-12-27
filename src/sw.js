@@ -43,7 +43,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          // only the app itself: the privacy page must not become the offline copy
+          if (res.ok && url.pathname === new URL("./", self.location).pathname) {
             const copy = res.clone();
             caches.open(CACHE).then((cache) => cache.put("./", copy));
           }

@@ -9,6 +9,7 @@
  * Environment:
  *   PORT  port to listen on (Railway sets this; default 3000)
  *   HOST  interface to bind (default 0.0.0.0)
+ * GA_MEASUREMENT_ID is read by the build, which `npm start` runs first.
  * A .env file beside this one is read if present (see .env.example).
  * Variables already set, such as Railway's, always win over it.
  */
@@ -46,13 +47,17 @@ function pageCsp() {
     const html = fs.readFileSync(PAGE, "utf8");
     const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
       .map((m) => `'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`);
+    // Google Analytics, only when the build put it on the page (GA_MEASUREMENT_ID)
+    const ga = html.includes(' data-ga="G-');
+    const gaScript = ga ? " https://www.googletagmanager.com" : "";
+    const gaData = ga ? " https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com" : "";
     const value = [
       "default-src 'self'",
-      `script-src 'self' ${hashes.join(" ")}`,
+      `script-src 'self' ${hashes.join(" ")}${gaScript}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
+      `img-src 'self' data: blob:${gaData}`,
       "font-src 'self'",
-      "connect-src 'self'",
+      `connect-src 'self'${gaData}`,
       "manifest-src 'self'",
       "worker-src 'self'",
       "object-src 'none'",
