@@ -16,7 +16,7 @@
     "url": "https://github.com/Stefs-Time/docket.git"
   },
   "engines": {
-    "node": ">=22.9"
+    "node": ">=24"
   },
   "scripts": {
     "build": "node scripts/build.js",
