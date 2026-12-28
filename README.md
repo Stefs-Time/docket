@@ -68,7 +68,7 @@ Docket is built to WCAG 2.1 AA. An automated axe-core check covers every view an
 
 ## Development
 
-Requires **Node.js 22.9 or newer** (see `.nvmrc`; Node 20 is end-of-life).
+Requires **Node.js 24** (see `.nvmrc`).
 
 ```bash
 npm install
