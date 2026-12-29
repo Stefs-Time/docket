@@ -63,7 +63,9 @@ before they're read.
   onto the local ones.
 - An item is a duplicate when the same text is already in the same place
   (same day, or same list) **with the same job**. The same text on two
-  different jobs is two items.
+  different jobs is two items. Items in a JSON backup that have ids of their
+  own are matched one to one, so an entry logged twice on a day comes back
+  twice, and importing the same backup again adds nothing.
 - If the backup has a job and the matching local item has none, the job is
   filled in rather than the item being duplicated.
 - A backup without jobs (version 1) treats the same text in the same place as
@@ -124,15 +126,18 @@ Archived,,Garden shed
   `Project`, `Client`, `Group`) as the third heading. Without that header,
   extra columns are joined onto the task text, the way pre-jobs files worked.
 - **Quoting**: standard CSV — wrap fields containing commas, quotes or line
-  breaks in double quotes, and double any quotes inside.
+  breaks in double quotes, and double any quotes inside. A quote further on in
+  an unquoted cell (`2" pipe`) is only a character.
 - Exports start with a UTF-8 byte-order mark so Excel reads accents correctly.
 - **Formula guard**: a task or job that starts with `=`, `+`, `-`, `@`, tab or
   carriage return is exported with a leading apostrophe (`'=SUM(A1)`), so a
   spreadsheet shows it as text instead of running it as a formula. Import
-  removes that apostrophe again (only when the next character is one of
-  those), so export → import gives back the exact text.
+  removes that apostrophe again (only when it stands before one of those), so
+  export → import gives back the exact text. Text that already starts that way
+  (`'=SUM(A1)`) gets one more.
 - Every import, CSV or JSON, can be undone from its message.
-- Duplicates follow the same rules as the JSON import above. Rows with an
+- Duplicates follow the same rules as the JSON import above, except that the
+  same row twice in one file counts once. Rows with an
   unreadable date or no task are skipped and counted in the import message.
 
 ## Report sheet (Reports → Excel (CSV))
@@ -173,7 +178,7 @@ rename to Docket keeps loading.
 | `track.reminders.v1` | Reminders: `{ "on": true, "time": "HH:MM" }` |
 | `track.reminded.v1` | The day (`YYYY-MM-DD`) the last reminder was given, so it comes once a day |
 | IndexedDB `docket` (version 2) → `kv` → `backupDir` | The folder chosen for automatic backups (a browser folder handle; it can't live in `localStorage`) |
-| IndexedDB `docket` → `photos` | Photos, by `id`: `{ id, type, w, h, at, data, thumb }`, `data` and `thumb` as bytes. A photo no entry points at is removed when Docket starts, once it's over an hour old |
+| IndexedDB `docket` → `photos` | Photos, by `id`: `{ id, type, w, h, at, data, thumb }`, `data` and `thumb` as bytes. A photo no entry points at is removed when Docket starts, once it's over an hour old, unless the `.before-repair` copy of the log names it |
 | `<key>.before-repair` | The original text of a store that had to be repaired on load (see below) |
 
 ## Validation and repair

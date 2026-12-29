@@ -4,6 +4,8 @@ All notable changes to Docket. Versions follow [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+## [4.1.1] — 2026-12-29
+
 ### Added
 - **Privacy and cookies page**, linked from the **?** guide.
 - **Optional Google Analytics** for the hosted app (`GA_MEASUREMENT_ID`, off by
@@ -15,6 +17,26 @@ All notable changes to Docket. Versions follow [Semantic Versioning](https://sem
   copy.
 - The server stops with an error when its port is already in use. It used to say
   that it was listening.
+- A tag such as `#constructor` no longer stops the app from starting properly.
+- An entry logged twice on a day comes back twice from a JSON backup, each with
+  its own photos.
+- Automatic backup no longer replaces today's backup file with an empty one
+  when Docket has nothing in it yet, or right after Clear data.
+- When a damaged log is repaired, the photos named in the kept original stay on
+  the device.
+- What you're typing in an editor stays when another tab saves or a list
+  changes. Saving an entry with line breaks no longer joins its words.
+- On a phone, a job, tag, day or month opened from the lists under the log now
+  comes into view. The first-run guide closes without bringing up the keyboard,
+  the calendar icons in Recent days can be seen, and “Got it” fits its button.
+- A day in Recent days opens from the Job and Tag views too.
+- A reminder waits until it can be seen, and no longer closes an open editor.
+- CSV import: a quote inside a cell (`2" pipe`) no longer swallows the rows
+  after it. Text starting with `'=` comes back exactly.
+- Import JSON says so when a file isn't a Docket backup.
+- No more false "unreadable and were repaired" message; a refused copy is no
+  longer called copied; an unfinished year in the date box is ignored; Docket
+  starts when storage is full and a job has no colour yet.
 
 ## [4.1.0] — 2026-12-07
 

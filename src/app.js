@@ -1,5 +1,7 @@
 (function () {
   "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+
   // Storage keys keep the app's original "track." prefix on purpose:
   // data saved before the rename to Docket must keep loading.
   var STORE_KEY = "track.tasks.v1";
@@ -153,7 +155,8 @@
         if (list.length) out[d] = list;
       });
     }
-    if (got.raw && JSON.stringify(out) !== got.raw && JSON.stringify(out) !== JSON.stringify(parsed)) repairs[STORE_KEY] = got.raw;
+    // the quick compare settles it for nearly every log; canon only runs after
+    if (got.raw && JSON.stringify(out) !== got.raw && canon(out) !== canon(parsed)) repairs[STORE_KEY] = got.raw;
     return out;
   }
   function loadList(key, clean) {
@@ -314,7 +317,7 @@
   }
   // One pass over the log: per job, entry count, days worked, first/last day.
   function jobStats() {
-    var stats = {};
+    var stats = Object.create(null);
     Object.keys(data).forEach(function (d) {
       (data[d] || []).forEach(function (it) {
         if (!it.job || !jobById(it.job)) return;
@@ -352,7 +355,7 @@
   var tagCache = { version: -1, stats: {} };
   function tagStats() {
     if (tagCache.version === dataVersion) return tagCache.stats;
-    var stats = {};
+    var stats = Object.create(null); // people choose the names: #constructor is a tag like any other
     Object.keys(data).forEach(function (d) {
       (data[d] || []).forEach(function (it) {
         if (it.text.indexOf("#") === -1) return;
@@ -544,8 +547,6 @@
   }
 
   // ---------- rendering ----------
-  var $ = function (id) { return document.getElementById(id); };
-
   // Crisp stroke icons for the buttons that JS builds on every render.
   var ICONS = {
     pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
@@ -888,6 +889,7 @@
   function setView(v) {
     view = v;
     weekAdding = null;
+    weekDraft = "";
     if (v !== "job" && v !== "tag") setPref(VIEW_KEY, v);
     editingId = null;
     render();
@@ -1103,6 +1105,7 @@
         plus.setAttribute("aria-label", "Add an entry to " + prettyDate(d));
         plus.addEventListener("click", function () {
           weekAdding = weekAdding === d ? null : d;
+          weekDraft = "";
           weekAddFocus = true;
           render();
         });
@@ -1134,6 +1137,7 @@
   // It uses the job set in the Day view's Job box, and says so.
   var weekAdding = null;   // the day whose card has its add box open
   var weekAddFocus = false;
+  var weekDraft = "";      // what's typed in it, kept when the view is redrawn
   function buildWeekAdd(d, dd) {
     var row = document.createElement("div");
     row.className = "waddrow";
@@ -1148,6 +1152,9 @@
     var go = document.createElement("button");
     go.type = "button";
     go.textContent = "Add";
+    input.value = weekDraft;
+    input.addEventListener("input", function () { weekDraft = input.value; });
+    if (weekDraft && document.activeElement && document.activeElement.closest(".waddrow")) weekAddFocus = true;
     function add() {
       var v = input.value.trim();
       if (v === "") { input.focus(); return; }
@@ -1157,12 +1164,13 @@
       if (!data[d]) data[d] = [];
       data[d].push(entry);
       save();
+      weekDraft = "";
       weekAddFocus = true; // stay open for the next one
       render();
     }
     input.addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); add(); }
-      if (e.key === "Escape") { e.preventDefault(); weekAdding = null; render(); }
+      if (e.key === "Escape") { e.preventDefault(); weekAdding = null; weekDraft = ""; render(); }
     });
     go.addEventListener("click", add);
     row.appendChild(input);
@@ -1410,8 +1418,8 @@
       var e2 = document.createElement("p");
       e2.className = "e2";
       e2.textContent = todo.length || reps.length
-        ? "Log an item above with ↳, or click “Log Work on This Job”."
-        : "Click “Log Work on This Job” above — new entries will go against it.";
+        ? "Log an item above with ↳, or click “Log work on this job”."
+        : "Click “Log work on this job” above — new entries will go against it.";
       empty.appendChild(e1);
       empty.appendChild(e2);
       wrap.appendChild(empty);
@@ -1791,6 +1799,40 @@
     return li;
   }
 
+  // Any redraw (another tab saving, a list item logged) builds the open
+  // editor again. What has been typed so far is kept here and put back.
+  var editDraft = null;    // { id, values, field, at } for the entry editor
+  var queueDraft = null;   // the same for a list item, with its days
+  function oneLine(text) { return text.replace(/\s*[\r\n]+\s*/g, " "); } // a text box drops line breaks, gluing words together
+  /**
+   * Keep `fields` in a draft for item `id`; true if an earlier one was put
+   * back. store(d) saves the draft, store() returns the one saved.
+   */
+  function keepDraft(draft, id, fields, store) {
+    var back = draft && draft.id === id ? draft : null;
+    if (back) fields.forEach(function (el, i) { el.value = back.values[i]; });
+    fields.forEach(function (el, i) {
+      el.addEventListener("input", function () {
+        store({ id: id, values: fields.map(function (f) { return f.value; }), field: i, at: el.type === "text" ? el.selectionStart : null });
+      });
+    });
+    fields.forEach(function (el, i) {
+      el.addEventListener("focus", function () {
+        var d = store();
+        if (d && d.id === id) { d.field = i; d.at = null; }
+      });
+    });
+    if (!back) return false;
+    setTimeout(function () {
+      var el = fields[back.field];
+      if (!document.contains(el)) return;
+      var at = back.at === null && el.type === "text" ? el.value.length : back.at;
+      el.focus();
+      if (at !== null) el.setSelectionRange(at, at);
+    }, 0);
+    return true;
+  }
+
   function buildEditor(item, day) {
     var li = document.createElement("li");
     li.className = "editing";
@@ -1798,7 +1840,8 @@
     var input = document.createElement("input");
     input.type = "text";
     input.maxLength = TEXT_MAX;
-    input.value = item.text;
+    var shown = oneLine(item.text).trim();
+    input.value = shown;
     input.setAttribute("aria-label", "Entry text");
 
     var jobWrap = document.createElement("div");
@@ -1826,9 +1869,10 @@
     function commit() {
       var v = input.value.trim();
       editingId = null;
+      editDraft = null;
       if (v === "") { removeItem(item.id); return; }
       var changed = false;
-      if (v !== item.text) { item.text = v; changed = true; }
+      if (v !== shown) { item.text = v; changed = true; }
       var jid = useJob(jobInput.value);
       if ((item.job || null) !== jid) {
         if (jid) item.job = jid; else delete item.job;
@@ -1842,6 +1886,7 @@
     }
     function cancel() {
       editingId = null;
+      editDraft = null;
       render();
     }
     [input, jobInput, dateInput].forEach(function (el) {
@@ -1868,12 +1913,14 @@
 
     li.appendChild(input);
     li.appendChild(row);
-    setTimeout(function () { input.focus(); input.select(); }, 0);
+    var back = keepDraft(editDraft, item.id, [input, jobInput, dateInput], function (d) { if (d) editDraft = d; return editDraft; });
+    if (!back) setTimeout(function () { input.focus(); input.select(); }, 0);
     return li;
   }
 
   function startEdit(id) {
     editingId = id;
+    editDraft = null;
     render();
   }
 
@@ -1981,7 +2028,8 @@
         btn.addEventListener("click", function () {
           currentDate = d;
           editingId = null;
-          render();
+          // a job or tag has no days to move between: the day opens in the Day view
+          if (view === "job" || view === "tag") setView("day"); else render();
         });
         btn.dataset.day = d;
         makeDropTarget(btn, function () { return d; });
@@ -2268,23 +2316,27 @@
   // A job in the file fills in a job-less item that was already here — so
   // re-importing a newer backup upgrades older copies — but never one this
   // same import just added, which keeps a backup's own rows apart.
+  // Two items in one JSON backup have ids of their own, so the same words
+  // logged twice on a day are two items there: each one already here answers
+  // for a single incoming one (own). A spreadsheet row repeated is a repeat.
   // Returns "added", "updated" or "dup".
-  function newImport(jobAware) { return { jobAware: jobAware, fresh: {} }; }
-  function mergeItem(list, text, jobId, ctx) {
-    var same = list.filter(function (it) { return it.text === text; });
+  function newImport(jobAware) { return { jobAware: jobAware, fresh: {}, met: {} }; }
+  function mergeItem(list, text, jobId, ctx, own) {
+    var same = list.filter(function (it) { return it.text === text && !(own && ctx.met[it.id]); });
     var jobOf = function (it) { return jobById(it.job) ? it.job : null; };
     if (!ctx.jobAware) {
-      if (same.length) { ctx.last = same[0]; return "dup"; }
+      if (same.length) { ctx.last = same[0]; ctx.met[ctx.last.id] = true; return "dup"; }
     } else {
       var match = same.find(function (it) { return jobOf(it) === (jobId || null); });
-      if (match) { ctx.last = match; return "dup"; }
+      if (match) { ctx.last = match; ctx.met[match.id] = true; return "dup"; }
       var bare = jobId && same.find(function (it) { return !jobOf(it) && !ctx.fresh[it.id]; });
-      if (bare) { bare.job = jobId; ctx.last = bare; return "updated"; }
+      if (bare) { bare.job = jobId; ctx.last = bare; ctx.met[bare.id] = true; return "updated"; }
     }
     var item = { id: newId(), text: text };
     if (jobId) item.job = jobId;
     list.push(item);
     ctx.fresh[item.id] = true;
+    ctx.met[item.id] = true;
     ctx.last = item; // the item the incoming one became, so its photos can follow
     return "added";
   }
@@ -2571,14 +2623,19 @@
     if (!r.on || storageBlocked) return;
     var today = todayISO();
     if (readStore(REMINDED_KEY) === today || nowHHMM() < r.time) return;
+    var seen = document.visibilityState === "visible";
+    var canTell = canNotify() && Notification.permission === "granted";
+    if (!seen && !canTell) return; // nobody would see it: it waits until Docket is looked at
     setPref(REMINDED_KEY, today); // first, so a second tab doesn't nudge too
     var due = dueToday();
     if (!due.length) return;
     var title = due.length === 1 ? "1 recurring task due today" : due.length + " recurring tasks due today";
     var body = due.slice(0, 4).map(function (it) { return it.text; }).join(" · ") + (due.length > 4 ? " · …" : "");
-    var looking = document.visibilityState === "visible" && document.hasFocus();
-    if (looking || !canNotify() || Notification.permission !== "granted") {
-      if (view !== "day" || currentDate !== today) { currentDate = today; editingId = null; setView("day"); }
+    var looking = seen && document.hasFocus();
+    if (looking || !canTell) {
+      // in the middle of typing, the message is enough: don't change the page
+      var busy = editingId || queueEdit || weekAdding || $("newItem").value.trim() !== "";
+      if (!busy && (view !== "day" || currentDate !== today)) { currentDate = today; editingId = null; setView("day"); }
       toast("⏰ " + title + " — they're at the top of today's log", null, 9000);
       return;
     }
@@ -2809,6 +2866,7 @@
   function startQueueEdit(kind, id) {
     queueEdit = { kind: kind, id: id };
     queueEditFocus = true;
+    queueDraft = null;
     render();
   }
 
@@ -2819,7 +2877,8 @@
     var input = document.createElement("input");
     input.type = "text";
     input.maxLength = TEXT_MAX;
-    input.value = item.text;
+    var shown = oneLine(item.text).trim();
+    input.value = shown;
     input.setAttribute("aria-label", "Edit " + QUEUE[kind].noun);
 
     var jobWrap = document.createElement("div");
@@ -2837,7 +2896,8 @@
     jobPicker.attach(jobInput, jobWrap);
 
     // recurring tasks can repeat on chosen weekdays
-    var picked = (item.days || []).slice();
+    var drafted = queueDraft && queueDraft.id === item.id ? queueDraft : null;
+    var picked = (drafted && drafted.days || item.days || []).slice();
     var daysRow = null;
     if (kind === "r") {
       daysRow = document.createElement("div");
@@ -2863,6 +2923,7 @@
           var at = picked.indexOf(d);
           if (at === -1) picked.push(d); else picked.splice(at, 1);
           sync();
+          queueDraft = { id: item.id, values: [input.value, jobInput.value], field: 0, at: input.value.length, days: picked };
         });
         sync();
         daysRow.appendChild(b);
@@ -2872,8 +2933,9 @@
     function commit() {
       var v = input.value.trim();
       queueEdit = null;
+      queueDraft = null;
       if (v === "") { removeQueueItem(kind, item.id); return; }
-      item.text = v;
+      if (v !== shown) item.text = v;
       var jid = useJob(jobInput.value);
       if (jid) item.job = jid; else delete item.job;
       if (kind === "r") {
@@ -2885,6 +2947,7 @@
     }
     function cancel() {
       queueEdit = null;
+      queueDraft = null;
       render();
     }
     [input, jobInput].forEach(function (el) {
@@ -2911,6 +2974,7 @@
     li.appendChild(jobWrap);
     if (daysRow) li.appendChild(daysRow);
     li.appendChild(row);
+    keepDraft(queueDraft, item.id, [input, jobInput], function (d) { if (d) { d.days = picked; queueDraft = d; } return queueDraft; });
     if (queueEditFocus) {
       queueEditFocus = false;
       setTimeout(function () { input.focus(); input.select(); }, 0);
@@ -3189,8 +3253,9 @@
       ta.style.opacity = "0";
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand("copy"); toast(doneMsg); }
-      catch (e) { toast("Copy failed — select and copy manually"); }
+      var copied = false;
+      try { copied = document.execCommand("copy"); } catch (e) { /* said below */ }
+      toast(copied ? doneMsg : "Copy failed — select and copy manually");
       document.body.removeChild(ta);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3350,15 +3415,19 @@
     if (!dir) return;
     if (auto.busy) { auto.again = true; return; }
     auto.busy = true;
-    var state;
+    var state, wrote = false;
     try {
       if (!(await autoAllowed(false))) {
         state = "paused";
       } else {
-        var file = await dir.getFileHandle("docket-backup-" + todayISO() + ".json", { create: true });
-        var out = await file.createWritable();
-        await out.write(backupJSON());
-        await out.close();
+        var name = "docket-backup-" + todayISO() + ".json";
+        if (!(await emptyOverBackup(dir, name))) {
+          var file = await dir.getFileHandle(name, { create: true });
+          var out = await file.createWritable();
+          await out.write(backupJSON());
+          await out.close();
+          wrote = true;
+        }
         await writeAutoPhotos(dir);
         await pruneAutoBackups(dir);
         state = "on";
@@ -3370,10 +3439,19 @@
     // turned off or moved to another folder meanwhile: this result is stale
     if (auto.dir !== dir) { if (auto.again) { auto.again = false; scheduleAutoBackup(); } return; }
     auto.state = state;
-    if (state === "on") { auto.at = new Date(); noteBackup(); }
+    if (state === "on" && wrote) { auto.at = new Date(); noteBackup(); }
     renderAutoBackup();
     renderBackupStatus();
     if (auto.again) { auto.again = false; scheduleAutoBackup(); }
+  }
+
+  // With nothing in Docket (a fresh browser given its old folder, or just
+  // after Clear data) a backup already made today is worth more than an empty
+  // one, so it's left as it is until there is something to save.
+  async function emptyOverBackup(dir, name) {
+    if (Object.keys(data).length || jobs.length || wishlist.length || recurring.length) return false;
+    try { return (await (await dir.getFileHandle(name)).getFile()).size > 0; }
+    catch (e) { return false; } // no file yet
   }
 
   // Only Docket's own dated files are ever removed, oldest first.
@@ -3852,13 +3930,18 @@
     }
   }
   // At start-up: pictures that no entry points at are removed, unless they
-  // are under an hour old (another tab may be about to save the entry).
+  // are under an hour old (another tab may be about to save the entry) or
+  // the original of a repaired log names them.
   async function tidyPhotos() {
     if (!photosOK || storageBlocked) return;
     try {
       var keep = {};
       referencedPhotoIds().forEach(function (id) { keep[id] = true; });
       var all = await idb("photos", "readonly", function (st) { return st.getAllKeys(); });
+      // a log that had to be repaired still names its photos in the copy kept
+      // of it; searched as text, since that copy may not be readable JSON
+      var original = readStore(STORE_KEY + ".before-repair") || "";
+      all.forEach(function (id) { if (original.indexOf('"' + id + '"') !== -1) keep[id] = true; });
       var cutoff = Date.now() - 3600000;
       for (var i = 0; i < all.length; i++) {
         if (keep[all[i]]) continue;
@@ -3916,7 +3999,7 @@
           if (text[i + 1] === '"') { field += '"'; i++; }
           else inQ = false;
         } else field += c;
-      } else if (c === '"') {
+      } else if (c === '"' && field.trim() === "") { // only at the start of a cell; later on it's an inch mark
         inQ = true;
       } else if (c === delim) {
         row.push(field); field = "";
@@ -3937,7 +4020,9 @@
   // one. Such cells are written with a leading apostrophe, which Excel and
   // Sheets show as plain text; importing strips it again, so round trips are
   // exact. (OWASP "CSV Injection" guidance.)
-  var FORMULA_START = /^[=+\-@\t\r]/;
+  // Text that already starts with an apostrophe before one of those gets one
+  // more, so taking one off gives it back unchanged.
+  var FORMULA_START = /^'*[=+\-@\t\r]/;
   function csvSafe(s) { return FORMULA_START.test(s) ? "'" + s : s; }
   function csvUnsafe(s) { return s.charAt(0) === "'" && FORMULA_START.test(s.slice(1)) ? s.slice(1) : s; }
 
@@ -4106,11 +4191,16 @@
         if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
           throw new Error("bad format");
         }
+        // any other JSON file would otherwise be "already here"
+        var ours = Object.keys(incoming).some(function (k) {
+          return /^_(docket|jobs|wishlist|recurring|photos)$/.test(k) || isRealDay(k) && Array.isArray(incoming[k]);
+        });
+        if (!ours) throw new Error("not a backup");
         var added = 0, filled = 0, pics = 0;
         var before = snapshotState();
         var ctx = newImport(Array.isArray(incoming._jobs));
         // Jobs merge by name; the backup's job ids are mapped onto local ones.
-        var jobMap = {};
+        var jobMap = Object.create(null);
         if (Array.isArray(incoming._jobs)) {
           incoming._jobs.forEach(function (j) {
             if (!j || typeof j.text !== "string" || typeof j.id !== "string") return;
@@ -4128,7 +4218,8 @@
                      : (typeof it === "string") ? it : null;
             if (!text) return;
             var jid = (it && jobMap[it.job]) || null;
-            var r = mergeItem(target, text, jid, ctx);
+            var own = !!(it && typeof it.id === "string" && it.id);
+            var r = mergeItem(target, text, jid, ctx, own);
             if (r === "added") added++;
             if (r === "updated") filled++;
             var ph = it && typeof it === "object" ? cleanPhotoIds(it.photos) : null;
@@ -4141,7 +4232,8 @@
               }
             }
             var days = target === recurring && it ? cleanDays(it.days) : null;
-            if (days) fillDays(text, jid, days);
+            if (days && own) { if (!ctx.last.days) ctx.last.days = days; }
+            else if (days) fillDays(text, jid, days);
           });
         }
         mergeAll(incoming._wishlist, wishlist);
@@ -4178,6 +4270,16 @@
   }
 
   // ---------- wiring ----------
+  // On a phone the lists sit under the log, so a job, tag, day or month opened
+  // there would change something out of sight: go up to what was opened.
+  // Listened for on the way down, as the tap redraws the list it was in.
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest(".side .jobrow, .side .jobpill, .side .tagchip, .side .dayrow, .side .mgoto")) return;
+    setTimeout(function () {
+      var main = document.querySelector(".main");
+      if (getComputedStyle(main.parentElement).display === "flex" && main.getBoundingClientRect().top < 0) scrollTo(0, 0);
+    }, 0);
+  }, true);
   makeDropTarget($("logPanel"), function () { return currentDate; });
   makeJobDropTarget($("jobView"), function () { return currentJob; });
   registerJobBox("main", $("newJob"), $("jobWrap"), $("jobClear"), {
@@ -4232,7 +4334,8 @@
     if (e.key === "Escape") this.blur(); // hands the keyboard back to the shortcuts
   });
   $("datePick").addEventListener("change", function () {
-    if (this.value) { currentDate = this.value; editingId = null; render(); }
+    // typing a year passes through 0002, 0020…: only a real date counts
+    if (isRealDay(this.value)) { currentDate = this.value; editingId = null; render(); }
   });
   $("navDate").addEventListener("click", function () {
     var input = $("datePick");
@@ -5096,10 +5199,11 @@
     $("helpOverlay").classList.remove("open");
     setPref(HELP_KEY, "1");
     // Send focus back where it came from; falling back to the entry box,
-    // which only exists in Day view.
+    // which only exists in Day view (and on a touch screen would bring up
+    // the keyboard and jump down the page).
     var back = helpOpener && document.contains(helpOpener) && helpOpener.offsetParent !== null
       ? helpOpener
-      : (view === "day" ? $("newItem") : $("helpBtn"));
+      : (view === "day" && !window.matchMedia("(pointer: coarse)").matches ? $("newItem") : $("helpBtn"));
     helpOpener = null;
     if (back) back.focus();
   }
