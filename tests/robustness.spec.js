@@ -3,7 +3,7 @@
 // open tabs, and undo after later changes.
 "use strict";
 
-const { test } = require("@playwright/test");
+const { test, expect } = require("@playwright/test");
 const { check, iso, seed, state, importFile } = require("./helpers");
 
 const T = iso(0);
@@ -179,4 +179,20 @@ test("skipping a due task in one tab clears it in the other", async ({ context }
   await a.click("#dueBar .dskip");
   await b.waitForFunction(() => document.getElementById("dueBar").hidden);
   check(true, "the other tab drops it too");
+});
+
+test("a port that is in use stops the start with an error", async () => {
+  const { spawn } = require("node:child_process");
+  const taken = require("node:net").createServer();
+  await new Promise((resolve) => taken.listen(0, "127.0.0.1", resolve));
+  const child = spawn(process.execPath, [require("node:path").join(__dirname, "..", "server.js")], {
+    env: { PATH: process.env.PATH, HOST: "127.0.0.1", PORT: String(taken.address().port) }
+  });
+  let out = "";
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (d) => { out += d; });
+  const code = await new Promise((resolve) => child.on("exit", resolve));
+  taken.close();
+  expect(code, out).toBe(1);
+  expect(out).toContain("EADDRINUSE");
+  expect(out).not.toContain("listening on");
 });
