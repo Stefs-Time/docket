@@ -4,7 +4,7 @@
  * Serves the built app (dist/) so it can be installed as a PWA, and the
  * single-file download. Docket keeps all data in the visitor's browser, so
  * there is no database, no accounts and no API here — just static files with
- * tight security headers. Made for Railway, but runs on any Node 20+ host.
+ * tight security headers. Made for Railway, but runs on any Node 24 host.
  *
  * Environment:
  *   PORT  port to listen on (Railway sets this; default 3000)

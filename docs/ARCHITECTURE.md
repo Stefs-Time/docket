@@ -20,6 +20,7 @@ The page is a three-column grid on PC: `.side-left` (Recent days, Jobs,
 Recurring, Backup), `.main` (the views, filling the space) and `.side-right`
 (the Wishlist). Under 1200px wide the Wishlist moves under `.main`, and under
 860px everything stacks in one column: log, Wishlist, then the other lists.
+Opening something from a list down there scrolls back up to it.
 The breakpoints live at the end of `styles.css`.
 
 The source is split for editing and joined at build time:

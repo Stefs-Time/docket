@@ -1714,7 +1714,7 @@ body[data-view="job"] .datenav .bigdate::before {
 .modal-foot button.dangerbtn:hover { background: var(--danger-2); border-color: var(--danger-2); }
 .modal-foot button:disabled { opacity: .4; pointer-events: none; }
 .modal-foot .appver { margin-right: auto; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-#clearOverlay .modal-foot button { white-space: nowrap; }
+.modal-foot button { white-space: nowrap; }
 
 /* the photo viewer */
 .modal.photoview { max-width: 980px; max-height: 94vh; }
@@ -2031,7 +2031,7 @@ ul.joblist li.archtoggle button:hover { background: var(--sunk); color: var(--in
 }
 .archnote > .ic { color: var(--ink-3); }
 .archnote > .ic svg { width: 16px; height: 16px; }
-.archnote span { flex: 1; min-width: 0; text-align: left; }
+.archnote > span:not(.ic) { flex: 1; min-width: 0; text-align: left; }
 .archnote button {
   flex-shrink: 0;
   height: 32px;
@@ -2236,7 +2236,7 @@ ul.wishlist li.due .grip { color: var(--accent-text); }
    Touch: actions can't wait for hover
    ========================================================================== */
 @media (pointer: coarse) {
-  ol.items li.entry .icon { opacity: 1; }
+  ol.items li.entry .icon, .mgoto { opacity: 1; }
   ol.items li.entry .num, .wday ul li .mgrip { display: none; }
   .mover { display: flex; }
   .wday ul li .icon, ul.wishlist .wbtn, ul.joblist .wbtn { display: grid; }
@@ -2348,7 +2348,7 @@ ul.wishlist li.due .grip { color: var(--accent-text); }
   .duebar .dt { flex-basis: 100%; }
   .duebar li .jobpill { max-width: calc(100% - 130px); }
   .duebar .dlog { margin-left: auto; }
-  #clearOverlay .modal-foot button { padding: 0 16px; }
+  #clearOverlay .modal-foot button, #helpOverlay .modal-foot button { padding: 0 16px; }
   #clearOverlay .modal-foot .dangerbtn { flex: 1; }
 }
 
