@@ -13,6 +13,8 @@ All notable changes to Docket. Versions follow [Semantic Versioning](https://sem
 ### Fixed
 - Opening another page of the website can no longer replace the app's offline
   copy.
+- The server stops with an error when its port is already in use. It used to say
+  that it was listening.
 
 ## [4.1.0] — 2026-12-07
 

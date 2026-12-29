@@ -154,7 +154,12 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-const server = app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, (err) => {
+  // Express hands a failed start (such as a port that is in use) to this function and does nothing with it itself.
+  if (err) {
+    console.error(`Docket could not start: ${err.message}`);
+    process.exit(1);
+  }
   console.log(`Docket ${version} listening on http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`);
 });
 
